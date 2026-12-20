@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import { McpServer } from '@modelcontextprotocol/server';
 import { serveStdio } from '@modelcontextprotocol/server/stdio';
 
+import { createHttpServer } from './http.js';
 import { readConfig } from './config.js';
 import { FileChangeStore, type ChangeStore } from './changes.js';
 import { MonarchSession, type MonarchAccess } from './session.js';
@@ -44,10 +45,33 @@ export function createServer(
   return server;
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
-  const handle = serveStdio(() => createServer());
-  const close = () => void handle.close();
+function serveHttp(listen: string, authToken: string | undefined): void {
+  if (!authToken) throw new Error('MONARCH_HTTP_LISTEN requires MONARCH_AUTH_TOKEN');
+  const separator = listen.lastIndexOf(':');
+  const host = listen.slice(0, separator) || undefined;
+  const port = Number.parseInt(listen.slice(separator + 1), 10);
+  // One session and one journal for every request: each request gets its own
+  // MCP server instance, but they share the Monarch login and change records.
+  const session = new MonarchSession(readConfig());
+  const changes = new FileChangeStore();
+  const server = createHttpServer(() => createServer(session, changes), { authToken });
+  server.listen(port, host, () =>
+    console.error(`monarch-money MCP ${packageVersion()} listening on http://${listen}/mcp`),
+  );
+  const close = () => server.close();
   process.on('SIGINT', close);
   process.on('SIGTERM', close);
-  console.error(`monarch-money MCP ${packageVersion()} listening on stdio`);
+}
+
+if (import.meta.url === `file://${process.argv[1]}`) {
+  const listen = process.env.MONARCH_HTTP_LISTEN?.trim();
+  if (listen) {
+    serveHttp(listen, process.env.MONARCH_AUTH_TOKEN?.trim());
+  } else {
+    const handle = serveStdio(() => createServer());
+    const close = () => void handle.close();
+    process.on('SIGINT', close);
+    process.on('SIGTERM', close);
+    console.error(`monarch-money MCP ${packageVersion()} listening on stdio`);
+  }
 }

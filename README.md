@@ -29,6 +29,8 @@ node dist/server.js
 - `MONARCH_TIMEOUT_SECONDS` — upstream request timeout; defaults to `30`
 - `MONARCH_MCP_EVENT_LOG` — optional JSONL path for privacy-safe tool outcome and latency events
 - `MONARCH_CHANGE_DIR` — durable change journal; defaults to `MONARCH_SESSION_DIR/changes`
+- `MONARCH_HTTP_LISTEN` — serve Streamable HTTP at `/mcp` on this address (e.g. `:8081`) instead of stdio, with `GET /healthz`; requires `MONARCH_AUTH_TOKEN`, which every `/mcp` request must send as `Authorization: Bearer <token>`
+- `MONARCH_REFRESH_WAIT_MAX_SECONDS` — cap on `refresh_accounts` `timeout_seconds`, for a host that ends calls at a fixed limit
 
 The image is built with `make image`; its stdio entrypoint is the server.
 

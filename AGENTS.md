@@ -8,7 +8,8 @@ This repository contains a TypeScript MCP server for Monarch Money.
 - `versions.env` is the human-readable version pin index; `package-lock.json`
   is the authoritative dependency graph.
 - Keep the server on the current stable TypeScript MCP SDK and serve both the
-  modern and legacy protocol eras through `serveStdio`.
+  modern and legacy protocol eras through `serveStdio`, or over HTTP through
+  `createMcpHandler` (`src/http.ts`) when `MONARCH_HTTP_LISTEN` is set.
 - stdout is exclusively the MCP wire. Logs go to stderr.
 - Tool results always include both concise text and schema-declared
   `structuredContent`; compact projections must retain record IDs.
@@ -23,4 +24,5 @@ This repository contains a TypeScript MCP server for Monarch Money.
 - `src/session.ts`: authentication, session reuse, and read/write client policy
 - `src/tool.ts`: one MCP result and error contract
 - `src/tools/`: responsibility-focused tool registration
-- `src/server.ts`: factory and stdio lifecycle only
+- `src/server.ts`: factory and stdio/HTTP lifecycle only
+- `src/http.ts`: HTTP transport, bearer check and health path
