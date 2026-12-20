@@ -118,6 +118,11 @@ function refreshSummary(result: {
   } Requested ${result.requested} new refreshes; Monarch determines refresh eligibility.${refusedText}`;
 }
 
+function refreshWaitMaxSeconds(): number {
+  const value = Number.parseInt(process.env.MONARCH_REFRESH_WAIT_MAX_SECONDS ?? '', 10);
+  return Number.isSafeInteger(value) && value > 0 ? value : Number.POSITIVE_INFINITY;
+}
+
 export function registerAccountTools(
   server: McpServer,
   session: MonarchAccess,
@@ -364,7 +369,7 @@ export function registerAccountTools(
     {
       name: 'refresh_accounts',
       title: 'Refresh linked accounts',
-      description: `Request a Monarch sync and return at once with complete=null; poll get_refresh_status until the sync is done, then read the accounts. Pass wait=true to block until the sync is done or timeout_seconds passes, then re-read the accounts. Omit account_ids to refresh every account the way Monarch's "Refresh all" does: one request, tracked by refresh_operation. account_ids sends one request per account, which Monarch often refuses with TOO_MANY_REQUESTS; refused requests are listed in refused, not raised as an error, and wait=true with account_ids waits on per-account sync flags that never clear for some accounts. complete only reports Monarch sync completion, not newer bank data. ${balanceNotice}`,
+      description: `Request a Monarch sync and return at once with complete=null; poll get_refresh_status until the sync is done, then read the accounts. Pass wait=true to block until the sync is done or timeout_seconds passes, then re-read the accounts. Omit account_ids to refresh every account the way Monarch's "Refresh all" does: one request, tracked by refresh_operation. account_ids sends one request per account, which Monarch often refuses with TOO_MANY_REQUESTS; refused requests are listed in refused, not raised as an error, and wait=true with account_ids waits on per-account sync flags that never clear for some accounts. complete only reports Monarch sync completion, not newer bank data. A client behind a proxy that cuts silent requests (such as Cloudflare's 100 s) should not pass wait=true; poll get_refresh_status instead. ${balanceNotice}`,
       inputSchema: z.object({
         account_ids: z.array(accountId).min(1).optional(),
         wait: z.boolean().default(false),
@@ -373,7 +378,11 @@ export function registerAccountTools(
       }),
       hints: ACTION,
     },
-    async ({ account_ids, wait, timeout_seconds, poll_seconds }, context) => {
+    async ({ account_ids, wait, timeout_seconds: requestedTimeout, poll_seconds }, context) => {
+      // A host that ends calls at a fixed limit (Executor: 5 minutes) sets
+      // MONARCH_REFRESH_WAIT_MAX_SECONDS so the wait ends first and returns
+      // complete=false with the operation to poll.
+      const timeout_seconds = Math.min(requestedTimeout, refreshWaitMaxSeconds());
       throwIfCancelled(context);
       const cancelledMessage =
         'Account refresh polling was cancelled; the institution refresh may continue';

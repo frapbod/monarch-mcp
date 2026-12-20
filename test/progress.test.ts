@@ -371,6 +371,41 @@ test('a refresh-all refused in its payload with no operation waits on the househ
   });
 });
 
+test('MONARCH_REFRESH_WAIT_MAX_SECONDS ends a wait before the host limit', async () => {
+  const gql = gqlCall({
+    Common_ForceRefreshAccountsMutation: () => ({
+      forceRefreshAllAccounts: {
+        success: false,
+        forceRefreshOperationId: null,
+        errors: { fieldErrors: [], message: 'recently refreshed', code: 'TOO_MANY_REQUESTS' },
+      },
+    }),
+    Common_LatestForceRefreshOperation: () => ({ latestForceRefreshOperation: null }),
+    Common_ForceRefreshAccountsQuery: () => ({ hasAccountsSyncing: true }),
+  });
+  const client = {
+    gqlCall: gql.call,
+    getAccounts: async () => ({ accounts: [account], householdPreferences: {} }),
+  } as unknown as MonarchClient;
+
+  process.env.MONARCH_REFRESH_WAIT_MAX_SECONDS = '1';
+  try {
+    await withClient(client, async (mcp) => {
+      const started = performance.now();
+      const result = await mcp.callTool({
+        name: 'refresh_accounts',
+        arguments: { wait: true, timeout_seconds: 600, poll_seconds: 1 },
+      });
+      assert.ok(performance.now() - started < 5_000);
+      const { data } = result.structuredContent as { data: { complete: boolean } };
+      assert.equal(data.complete, false);
+      assert.match(JSON.stringify(result.content), /did not stop within 1 seconds/);
+    });
+  } finally {
+    delete process.env.MONARCH_REFRESH_WAIT_MAX_SECONDS;
+  }
+});
+
 test('per-account refusals are listed while accepted requests still count', async () => {
   const second = { ...account, id: 'account-2' };
   const requested: string[] = [];
