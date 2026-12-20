@@ -126,7 +126,9 @@ test('advertises a complete, accurately annotated tool surface over modern MCP',
   await withClient(async (client) => {
     assert.equal(client.getProtocolEra(), 'modern');
     assert.match(client.getInstructions() ?? '', /durable local change_id/);
-    const { tools } = await client.listTools();
+    const { tools, ttlMs, cacheScope } = await client.listTools();
+    assert.equal(ttlMs, 3_600_000);
+    assert.equal(cacheScope, 'private');
     assert.deepEqual(tools.map((tool) => tool.name).sort(), [
       'bulk_update_transactions',
       'create_manual_account',

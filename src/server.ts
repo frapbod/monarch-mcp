@@ -31,6 +31,7 @@ export function createServer(
   const server = new McpServer(
     { name: 'monarch-money', version: packageVersion() },
     {
+      cacheHints: { 'tools/list': { ttlMs: 3_600_000, cacheScope: 'private' } },
       instructions:
         'Use IDs returned by read tools. Preview transaction rules before applying them retroactively. Successful mutations return a durable local change_id; inspect it with get_change_history and reverse it with undo_change. Normal undo refuses to overwrite newer state; force only after inspection. This server cannot move money or make payments.',
     },
